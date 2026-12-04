@@ -84,7 +84,7 @@
       data() { return {
         clients:[],forward:[],c2c:[],serverVersion:'',selectedClient:'all',clientSearch:'',clientStatus:'all',
         activeTab:'forward',search:'',protocol:'all',enabledFilter:'all',searchScope:'current',localView:null,
-        page:1,pageSize:20,editorVisible:false,editingId:null,editorType:'forward',form:{},
+        page:1,pageSize:20,editorVisible:false,editingId:null,editorType:'forward',form:{},mobileNavOpen:false,
         refreshing:false,saving:false,refreshPromise:null,intervalTask:null,destroyed:false,error:'',lastUpdated:''
       }; },
       computed:{
@@ -140,10 +140,10 @@
           if (scope === this.searchScope) return;
           if (scope === 'global') {
             this.localView = {selectedClient:this.selectedClient,activeTab:this.activeTab,search:this.search,protocol:this.protocol,enabledFilter:this.enabledFilter,page:this.page,pageSize:this.pageSize};
-            this.searchScope = scope; this.protocol = 'all'; this.page = 1;
+            this.searchScope = scope; this.protocol = 'all'; this.page = 1; this.mobileNavOpen = false;
           } else { this.searchScope = scope; if (this.localView) Object.assign(this,this.localView); this.localView = null; }
         },
-        selectClient(name) { this.changeScope('current'); this.selectedClient = name; this.page = 1; },
+        selectClient(name) { this.changeScope('current'); this.selectedClient = name; this.page = 1; this.mobileNavOpen = false; },
         goToClient(name,type) { this.selectClient(name); this.activeTab = type; this.search = ''; this.clearFilters(); },
         isOnline(name) { return this.clients.some(c => c.name === name && c.online); },
         filterChanged(filters) { this.enabledFilter = (filters.enabled || [])[0] || 'all'; this.page = 1; },

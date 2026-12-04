@@ -4,8 +4,11 @@
     body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 Arial, "Microsoft YaHei", sans-serif; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
     [v-cloak] { display: none !important; }
     #app { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
-    .header { height: 56px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+    .header { height: 56px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); }
+    .header-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .header strong { font-size: 18px; font-weight: 600; }
+    .header-version { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mobile-nav-btn, .nav-backdrop, .aside-header, .heading-version, .enabled-select-mobile, .rule-cards { display: none; }
     .muted { color: var(--muted); }
     .layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); flex: 1; min-height: 0; }
     aside { display: flex; flex-direction: column; background: var(--side); border-right: 1px solid var(--line); min-width: 0; min-height: 0; }
@@ -27,6 +30,7 @@
     .heading-state { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
     .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 6px 0 16px; }
     .rule-search { width: 320px; max-width: 100%; }
+    .scope-select { width: 150px; }
     .protocol-select { width: 145px; }
     .add-button { margin-left: auto; }
     /* Element UI 根据剩余高度计算表体高度，表头和分页不随表体滚动。 */
@@ -36,6 +40,7 @@
     .target-client { display: inline-flex; align-items: center; gap: 7px; }
     .pagination { display: flex; align-items: center; justify-content: flex-end; padding-top: 16px; overflow-x: auto; }
     .pagination > * { flex-shrink: 0; }
+    .page-size-select { width: 120px; margin-left: 12px; }
     .footnote { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
     .editor { max-width: calc(100% - 32px); }
     .editor .el-dialog__body { padding-top: 16px; }
@@ -60,21 +65,74 @@
     .el-button--text { padding: 8px 0; }
     .el-select-dropdown__item { min-height: 38px; line-height: 38px; }
     @media (max-width: 900px) {
-      /* 矮屏允许布局区滚动，避免工具栏挤掉表体或遮住分页。 */
-      .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(140px, 25%) minmax(480px, 1fr); overflow-y: auto; }
-      aside { border-right: 0; border-bottom: 1px solid var(--line); }
-      .side-search { padding: 12px 10px 6px; }
-      main { padding-inline: 0; }
-      .heading { min-height: 60px; gap: 10px; }
+      /* 窄屏下客户端列表改为左侧抽屉，主区域独占视口宽度。 */
+      .header { position: sticky; top: 0; z-index: 20; background: var(--bg); }
+      .mobile-nav-btn { display: inline-flex; align-items: center; justify-content: center; padding: 6px 6px 6px 0; font-size: 22px; color: var(--fg); }
+      .nav-backdrop { display: block; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); z-index: 999; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+      .nav-backdrop.open { opacity: 1; pointer-events: auto; }
+      .layout { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+      aside { position: fixed; top: 0; bottom: 0; left: 0; width: min(300px, 84vw); z-index: 1000; border-right: 1px solid var(--line); border-bottom: 0; transform: translateX(-100%); transition: transform 0.2s ease; padding-left: env(safe-area-inset-left, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); box-shadow: 2px 0 12px rgba(0, 0, 0, 0.14); }
+      aside.open { transform: translateX(0); }
+      .aside-header { display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 8px 0 16px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
+      .aside-header strong { font-size: 16px; font-weight: 600; }
+      .aside-close { font-size: 20px; padding: 8px; color: var(--muted); }
+      .side-search { padding: 12px 12px 8px; }
+      main { flex: 1; padding: 0 0 16px; }
+      .heading { min-height: 54px; gap: 10px; padding: 8px 0 4px; }
+      .heading-version { display: inline; font-size: 13px; }
       .toolbar { gap: 10px; }
       .rule-search { width: 100%; }
       .pagination { flex-wrap: wrap; gap: 8px; }
       .pagination .el-pagination { padding-inline: 0; }
     }
+    @media (max-width: 768px) {
+      /* 手机端改为整页自然滚动 + 规则卡片列表，避免宽表格横向挤压。 */
+      body { padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); }
+      #app { height: auto; min-height: 100vh; min-height: 100dvh; }
+      .layout, main { min-height: auto; }
+      .header { height: 52px; }
+      h1 { font-size: 20px; }
+      .el-tabs__header { margin-bottom: 10px; }
+      .toolbar { gap: 8px; padding: 4px 0 12px; }
+      .scope-select, .protocol-select, .enabled-select-mobile { flex: 1 1 105px; width: auto; min-width: 105px; }
+      .enabled-select-mobile { display: block; }
+      .add-button { margin-left: 0; padding: 10px 14px; }
+      .table-wrap { display: none; }
+      .rule-cards { display: flex; flex-direction: column; gap: 10px; }
+      .cards-empty { text-align: center; padding: 40px 16px; border: 1px dashed var(--line); border-radius: 6px; }
+      .rule-card { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: var(--bg); }
+      .rule-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid #f2f2f2; }
+      .rule-card-title { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; flex-wrap: wrap; }
+      .card-rule-name { font-weight: 600; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+      .card-name-btn { padding: 0; font-weight: 600; text-align: left; white-space: normal; line-height: 1.4; overflow-wrap: anywhere; }
+      .rule-card-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+      .card-edit-btn { padding: 2px 4px; font-size: 15px; }
+      .card-readonly { font-size: 14px; }
+      .rule-card-body { display: flex; flex-direction: column; gap: 6px; }
+      .rule-card-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 14px; line-height: 1.5; }
+      .rule-card-row-stack { flex-direction: column; gap: 4px; }
+      .rule-card-label { color: var(--muted); flex-shrink: 0; }
+      .rule-card-val { text-align: right; min-width: 0; overflow-wrap: anywhere; }
+      .rule-card-val.address { white-space: normal; word-break: break-all; }
+      .card-link-btn { padding: 0; font-size: 14px; }
+      .rule-card-matches { width: 100%; font-size: 13px; color: var(--fg); overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 2px; }
+      .pagination { justify-content: space-between; padding-top: 14px; }
+      .page-size-select { margin-left: 0; width: 112px; }
+      .el-pagination .el-pager li { min-width: 28px; }
+      .footnote { margin-top: 10px; padding-bottom: env(safe-area-inset-bottom, 0px); }
+    }
     @media (max-width: 600px) {
-      .editor .el-dialog__body { padding-inline: 16px; }
-      .editor .el-form-item__label { float: none; text-align: left; display: block; width: auto !important; }
+      .editor { width: calc(100% - 24px) !important; max-width: calc(100% - 24px); margin: 12px auto !important; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); display: flex; flex-direction: column; }
+      .editor .el-dialog__header { padding: 14px 16px 10px; flex-shrink: 0; }
+      .editor .el-dialog__body { padding: 12px 16px; overflow-y: auto; flex: 1; min-height: 0; }
+      .editor .el-dialog__footer { padding: 10px 16px; border-top: 1px solid var(--line); flex-shrink: 0; }
+      .editor .el-form-item { margin-bottom: 16px; }
+      .editor .el-form-item__label { float: none; text-align: left; display: block; width: auto !important; line-height: 1.5; padding-bottom: 4px; }
       .editor .el-form-item__content { margin-left: 0 !important; }
+      .dialog-footer { flex-wrap: wrap; gap: 8px; }
+      .dialog-footer .el-button { padding: 10px 14px; font-size: 15px; }
+      .el-message-box { width: calc(100vw - 32px) !important; max-width: 420px; }
+      .el-message { min-width: 0 !important; max-width: calc(100vw - 32px); }
     }
     .refresh-error { margin-bottom: 16px; }
     .el-dialog__headerbtn { font-size: 20px; }

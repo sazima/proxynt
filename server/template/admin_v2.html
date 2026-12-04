@@ -12,9 +12,20 @@
 </head>
 <body>
 <div id="app" v-cloak>
-  <header class="header"><strong>Proxynt</strong><span class="muted">服务端 {[ serverVersion || '—' ]}</span></header>
+  <header class="header">
+    <div class="header-left">
+      <el-button class="mobile-nav-btn" type="text" icon="el-icon-s-unfold" aria-label="打开客户端列表" @click="mobileNavOpen = true"></el-button>
+      <strong>Proxynt</strong>
+    </div>
+    <span class="muted header-version">服务端 {[ serverVersion || '—' ]}</span>
+  </header>
   <div class="layout">
-    <aside aria-label="客户端导航">
+    <div class="nav-backdrop" :class="{ open: mobileNavOpen }" aria-hidden="true" @click="mobileNavOpen = false"></div>
+    <aside :class="{ open: mobileNavOpen }" aria-label="客户端导航">
+      <div class="aside-header">
+        <strong>客户端列表</strong>
+        <el-button class="aside-close" type="text" icon="el-icon-close" aria-label="关闭客户端列表" @click="mobileNavOpen = false"></el-button>
+      </div>
       <div class="side-search">
         <el-input id="client-search" v-model="clientSearch" placeholder="搜索" prefix-icon="el-icon-search" clearable aria-label="搜索客户端"></el-input>
         <el-select id="client-status" class="client-status" v-model="clientStatus" aria-label="客户端状态"><el-option label="全部" value="all"></el-option><el-option label="在线" value="online"></el-option><el-option label="离线" value="offline"></el-option></el-select>
@@ -31,7 +42,7 @@
       <div class="heading">
         <el-tooltip :disabled="!currentClient || searchScope === 'global'" :content="currentClient && currentClient.version ? '客户端 ' + currentClient.version : '版本未知'" placement="top"><h1 tabindex="0">{[ searchScope === 'global' ? '全局搜索' : selectedClient === 'all' ? '全部' : selectedClient ]}</h1></el-tooltip>
         <el-button v-if="searchScope === 'global'" type="text" @click="changeScope('current')">返回{[ selectedClient === 'all' ? '全部' : selectedClient ]}</el-button>
-        <template v-if="currentClient && searchScope !== 'global'"><span class="heading-state"><span class="dot" :class="{online: currentClient.online}"></span>{[ currentClient.online ? '在线' : '离线' ]}</span></template>
+        <template v-if="currentClient && searchScope !== 'global'"><span class="heading-state"><span class="dot" :class="{online: currentClient.online}"></span>{[ currentClient.online ? '在线' : '离线' ]}</span><span class="heading-version muted">{[ currentClient.version || '版本未知' ]}</span></template>
       </div>
       <el-tabs v-show="searchScope !== 'global'" v-model="activeTab" @tab-click="page = 1">
         <el-tab-pane :label="'转发 (' + scopedForward.length + ')'" name="forward"></el-tab-pane>
@@ -39,8 +50,9 @@
       </el-tabs>
       <div class="toolbar">
         <el-input id="rule-search" class="rule-search" v-model="search" placeholder="名称 / IP / 端口" prefix-icon="el-icon-search" clearable aria-label="搜索规则" @input="page = 1"></el-input>
-        <el-select id="search-scope" :value="searchScope" style="width:150px" aria-label="搜索范围" @change="changeScope"><el-option label="当前" value="current"></el-option><el-option label="全局" value="global"></el-option></el-select>
+        <el-select id="search-scope" class="scope-select" :value="searchScope" aria-label="搜索范围" @change="changeScope"><el-option label="当前" value="current"></el-option><el-option label="全局" value="global"></el-option></el-select>
         <el-select id="protocol-filter" class="protocol-select" v-model="protocol" aria-label="协议" @change="page = 1"><el-option label="全部协议" value="all"></el-option><el-option label="TCP" value="tcp"></el-option><el-option label="UDP" value="udp"></el-option></el-select>
+        <el-select v-if="searchScope !== 'global' && activeTab === 'c2c'" id="enabled-filter-mobile" class="enabled-select-mobile" v-model="enabledFilter" aria-label="启用状态" @change="page = 1"><el-option label="全部状态" value="all"></el-option><el-option label="仅启用" value="yes"></el-option><el-option label="仅停用" value="no"></el-option></el-select>
         <el-tooltip v-if="searchScope === 'global'" content="搜索全部转发和 C2C。数字精确匹配端口；结果为配置引用，不代表实际占用。" placement="top"><el-button type="text" icon="el-icon-question" aria-label="全局搜索说明"></el-button></el-tooltip>
         <el-button v-if="searchScope !== 'global'" class="add-button" :disabled="saving" type="primary" icon="el-icon-plus" @click="openEditor()">新增</el-button>
       </div>
@@ -67,7 +79,79 @@
           <el-table-column label="操作" width="90"><template slot-scope="scope"><el-tooltip v-if="activeTab === 'forward' && scope.row.source === 'client'" content="客户端配置，只读。请在客户端配置文件中修改。" placement="top"><span class="muted" style="font-size:14px">只读</span></el-tooltip><el-button v-else type="text" @click="openEditor(scope.row)">编辑</el-button></template></el-table-column>
         </el-table>
       </div>
-      <div class="pagination"><el-pagination :current-page="page" :page-size="pageSize" :page-sizes="[5, 20, 50]" :total="filteredRows.length" layout="total, prev, pager, next" @current-change="page = $event"></el-pagination><el-select id="page-size" v-model="pageSize" style="width:120px;margin-left:12px" aria-label="每页条数" @change="page = 1"><el-option v-for="size in [5,20,50]" :key="size" :label="size + ' 条 / 页'" :value="size"></el-option></el-select></div>
+      <div class="rule-cards">
+        <div v-if="!pageRows.length" class="cards-empty muted">{[ searchScope === 'global' ? '没有匹配的配置' : '没有匹配的规则' ]}</div>
+        <template v-else-if="searchScope === 'global'">
+          <div v-for="row in pageRows" :key="row.key" class="rule-card">
+            <div class="rule-card-head">
+              <div class="rule-card-title">
+                <el-tag size="mini" type="info">{[ row.type === 'forward' ? '转发' : 'C2C' ]}</el-tag>
+                <el-button class="card-name-btn" type="text" @click="openEditor(row.rule, row.type)">{[ row.rule.name ]}</el-button>
+              </div>
+              <div class="rule-card-actions">
+                <el-tag size="mini" effect="plain">{[ row.rule.protocol.toUpperCase() ]}</el-tag>
+                <span v-if="row.type === 'forward' && row.rule.source === 'client'" class="muted card-readonly">只读</span>
+                <el-button v-else class="card-edit-btn" type="text" @click="openEditor(row.rule, row.type)">编辑</el-button>
+              </div>
+            </div>
+            <div class="rule-card-body">
+              <div class="rule-card-row">
+                <span class="rule-card-label">客户端</span>
+                <span class="rule-card-val">
+                  <el-button class="card-link-btn" type="text" @click="goToClient(row.rule.client, row.type)">{[ row.rule.client ]}</el-button>
+                  <template v-if="row.type === 'c2c'"> → <el-button class="card-link-btn" type="text" @click="goToClient(row.rule.target, 'forward')">{[ row.rule.target ]}</el-button></template>
+                </span>
+              </div>
+              <div class="rule-card-row rule-card-row-stack">
+                <span class="rule-card-label">匹配位置 / 地址</span>
+                <div class="rule-card-matches"><div v-for="match in row.matches" :key="match">{[ match ]}</div></div>
+              </div>
+            </div>
+          </div>
+        </template>
+        <template v-else>
+          <div v-for="row in pageRows" :key="row.id" class="rule-card">
+            <div class="rule-card-head">
+              <div class="rule-card-title"><span class="card-rule-name">{[ row.name ]}</span></div>
+              <div class="rule-card-actions">
+                <el-tag size="mini" effect="plain">{[ row.protocol.toUpperCase() ]}</el-tag>
+                <el-tag v-if="activeTab === 'c2c'" size="mini" :type="row.enabled ? 'success' : 'info'">{[ row.enabled ? '启用' : '停用' ]}</el-tag>
+                <span v-if="activeTab === 'forward' && row.source === 'client'" class="muted card-readonly">只读</span>
+                <el-button v-else class="card-edit-btn" type="text" @click="openEditor(row)">编辑</el-button>
+              </div>
+            </div>
+            <div class="rule-card-body">
+              <div v-if="selectedClient === 'all'" class="rule-card-row">
+                <span class="rule-card-label">{[ activeTab === 'c2c' ? '源客户端' : '所属客户端' ]}</span>
+                <span class="rule-card-val">{[ row.client ]}</span>
+              </div>
+              <div v-if="activeTab === 'forward'" class="rule-card-row">
+                <span class="rule-card-label">远程端口</span>
+                <span class="rule-card-val address">{[ row.remote ]}</span>
+              </div>
+              <div class="rule-card-row">
+                <span class="rule-card-label">{[ activeTab === 'c2c' ? '本地监听' : '本地地址' ]}</span>
+                <span class="rule-card-val address">{[ row.ip ]}:{[ row.port ]}</span>
+              </div>
+              <template v-if="activeTab === 'c2c'">
+                <div class="rule-card-row">
+                  <span class="rule-card-label">目标客户端</span>
+                  <span class="rule-card-val target-client"><span class="dot" :class="{online: isOnline(row.target)}" aria-hidden="true"></span>{[ row.target ]}</span>
+                </div>
+                <div class="rule-card-row">
+                  <span class="rule-card-label">目标地址 / 服务</span>
+                  <span class="rule-card-val address">{[ row.mode === 'service' ? '服务 ' + row.service : row.targetIp + ':' + row.targetPort ]}</span>
+                </div>
+              </template>
+              <div class="rule-card-row">
+                <span class="rule-card-label">限速</span>
+                <span class="rule-card-val">{[ row.speed ? row.speed + ' MB' : '不限速' ]}</span>
+              </div>
+            </div>
+          </div>
+        </template>
+      </div>
+      <div class="pagination"><el-pagination :current-page="page" :page-size="pageSize" :page-sizes="[5, 20, 50]" :pager-count="5" :total="filteredRows.length" layout="total, prev, pager, next" @current-change="page = $event"></el-pagination><el-select id="page-size" class="page-size-select" v-model="pageSize" aria-label="每页条数" @change="page = 1"><el-option v-for="size in [5,20,50]" :key="size" :label="size + ' 条 / 页'" :value="size"></el-option></el-select></div>
       <div class="footnote"><el-button type="text" :disabled="refreshing || saving" :loading="refreshing" @click="refresh">刷新</el-button></div>
     </main>
   </div>

@@ -15,7 +15,7 @@ class SystemConstant:
 
     COOKIE_EXPIRE_SECONDS = 3600 * 24
 
-    VERSION = '2.1.6'
+    VERSION = '2.1.10'
 
     GITHUB = 'https://github.com/sazima/proxynt'
 
